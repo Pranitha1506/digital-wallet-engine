@@ -24,6 +24,8 @@ const elements = {
     serviceStatus: byId("service-status"),
     serviceStatusText: byId("service-status-text"),
     activeWalletSelect: byId("active-wallet-select"),
+    seedHeaderButton: byId("seed-sample-data-header"),
+    seedEmptyButton: byId("seed-sample-data-empty"),
     toastRegion: byId("toast-region"),
     inspector: byId("api-inspector"),
     inspectorScrim: byId("inspector-scrim"),
@@ -279,6 +281,13 @@ async function refreshWalletList() {
     const { data } = await apiRequest("/wallets");
     state.wallets = Array.isArray(data) ? data : [];
     populateWalletSelectors();
+    const hasWallets = state.wallets.length > 0;
+    elements.seedHeaderButton.hidden = hasWallets;
+    elements.seedEmptyButton.hidden = hasWallets;
+    if (!hasWallets && !state.wallet) {
+        byId("wallet-holder").textContent = "No wallets yet";
+        byId("wallet-account-number").textContent = "—";
+    }
     elements.serviceStatus.classList.remove("is-error");
     elements.serviceStatusText.textContent = "API & database online";
     return state.wallets;
@@ -617,9 +626,7 @@ async function initialize() {
             showToast("Wallet engine connected", 200, "OK");
             return;
         }
-        const savedId = localStorage.getItem("walletId");
-        const wallet = wallets.find(item => String(item.id) === savedId) || wallets[0];
-        await loadWallet(wallet.id);
+        await loadWallet(wallets[0].id);
     } catch (error) {
         showApiError(error);
     }
@@ -1036,7 +1043,7 @@ function closeInspector() {
 
 function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("wallet-theme", theme);
+    localStorage.setItem("wallet-theme-preference", theme);
     const button = byId("theme-toggle");
     button.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
     if (state.transactions.length) {
@@ -1064,6 +1071,83 @@ async function createAccount(form) {
     } finally {
         setRequestButton(button, false, "Create account →");
         button.innerHTML = "Create account <span>→</span>";
+    }
+}
+
+async function seedSampleData() {
+    if (state.wallets.length) {
+        showToast("Sample data is only available when no wallets exist.", 409, "Conflict", true);
+        return;
+    }
+
+    const seedButtons = [elements.seedHeaderButton, elements.seedEmptyButton];
+    seedButtons.forEach(button => setRequestButton(button, true, "Seeding sample data..."));
+    const runId = newKey().replaceAll("-", "");
+    const accounts = [];
+    let completedTransactions = 0;
+    try {
+        for (let index = 0; index < 3; index += 1) {
+            const result = await apiRequest("/accounts", makeJsonOptions({
+                fullName: `Sample User ${index + 1}`,
+                email: `sample.${runId}.${index + 1}@example.com`,
+                phone: `+91${Date.now()}${index + 1}`
+            }));
+            accounts.push(result.data.wallet);
+        }
+
+        const [first, second, third] = accounts;
+        const transactions = [
+            {
+                path: `/wallets/${first.id}/deposit`,
+                body: { amount: "10000.0000", description: "Sample opening deposit" }
+            },
+            {
+                path: `/wallets/${second.id}/deposit`,
+                body: { amount: "7000.0000", description: "Sample opening deposit" }
+            },
+            {
+                path: `/wallets/${third.id}/deposit`,
+                body: { amount: "3000.0000", description: "Sample opening deposit" }
+            },
+            {
+                path: "/transfers",
+                body: {
+                    sourceWalletId: first.id,
+                    destinationWalletId: second.id,
+                    amount: "1500.0000",
+                    description: "Sample P2P transfer"
+                }
+            },
+            {
+                path: `/wallets/${second.id}/withdraw`,
+                body: { amount: "500.0000", description: "Sample withdrawal" }
+            }
+        ];
+
+        for (const transaction of transactions) {
+            await apiRequest(transaction.path, makeJsonOptions(transaction.body, newKey()));
+            completedTransactions += 1;
+        }
+
+        await refreshWalletList();
+        await loadWallet(state.wallets[0].id);
+        setView("overview");
+        showToast("Sample data created: 3 accounts and 5 transactions", 201, "Created");
+    } catch (error) {
+        try {
+            await refreshWalletList();
+            if (state.wallets.length) {
+                await loadWallet(state.wallets[0].id);
+            }
+        } catch (refreshError) {
+            showApiError(refreshError);
+        }
+        const status = error instanceof ApiError ? error.status : 0;
+        const statusText = error instanceof ApiError ? error.statusText : "Network error";
+        const progress = `${accounts.length} accounts and ${completedTransactions} transactions completed`;
+        showToast(`Sample data setup stopped (${progress}): ${error.message}`, status, statusText, true);
+    } finally {
+        seedButtons.forEach(button => setRequestButton(button, false, "Seed sample data"));
     }
 }
 
@@ -1101,6 +1185,8 @@ function configureEvents() {
         createAccount(event.currentTarget);
     });
     byId("open-account-modal").addEventListener("click", () => elements.accountModal.showModal());
+    elements.seedHeaderButton.addEventListener("click", seedSampleData);
+    elements.seedEmptyButton.addEventListener("click", seedSampleData);
     byId("refresh-overview").addEventListener("click", async () => {
         try {
             await refreshAllWallets();
@@ -1201,5 +1287,5 @@ configureEvents();
 elements.idempotencyKey.value = newKey();
 elements.idempotencyKey.disabled = false;
 byId("regenerate-key").disabled = false;
-applyTheme(localStorage.getItem("wallet-theme") || "dark");
+applyTheme(localStorage.getItem("wallet-theme-preference") || "light");
 initialize();
