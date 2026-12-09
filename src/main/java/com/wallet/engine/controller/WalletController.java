@@ -3,6 +3,7 @@ package com.wallet.engine.controller;
 import com.wallet.engine.dto.MoneyRequest;
 import com.wallet.engine.dto.TransactionResponse;
 import com.wallet.engine.dto.WalletResponse;
+import com.wallet.engine.dto.WalletListItemResponse;
 import com.wallet.engine.dto.WalletStatusRequest;
 import com.wallet.engine.enums.TransactionStatus;
 import com.wallet.engine.enums.TransactionType;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 @Validated
 @RestController
@@ -38,6 +40,11 @@ public class WalletController {
     public WalletController(WalletService walletService, IdempotentTransactionProcessor transactionProcessor) {
         this.walletService = walletService;
         this.transactionProcessor = transactionProcessor;
+    }
+
+    @GetMapping
+    public List<WalletListItemResponse> getAllWallets() {
+        return walletService.getAllWallets();
     }
 
     @GetMapping("/{walletId}")

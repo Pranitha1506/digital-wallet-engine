@@ -1,6 +1,7 @@
 package com.wallet.engine.service;
 
 import com.wallet.engine.dto.TransactionResponse;
+import com.wallet.engine.dto.WalletListItemResponse;
 import com.wallet.engine.dto.WalletResponse;
 import com.wallet.engine.entity.Wallet;
 import com.wallet.engine.enums.TransactionStatus;
@@ -11,8 +12,10 @@ import com.wallet.engine.repository.WalletRepository;
 import com.wallet.engine.repository.WalletTransactionRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
 @Service
 public class WalletServiceImpl implements WalletService {
@@ -23,6 +26,16 @@ public class WalletServiceImpl implements WalletService {
     public WalletServiceImpl(WalletRepository walletRepository, WalletTransactionRepository transactionRepository) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WalletListItemResponse> getAllWallets() {
+        return walletRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+                .map(wallet -> new WalletListItemResponse(wallet.getId(), wallet.getUser().getId(),
+                        wallet.getUser().getFullName(), wallet.getAccountNumber(), wallet.getBalance(),
+                        wallet.getCurrency(), wallet.getStatus()))
+                .toList();
     }
 
     @Override

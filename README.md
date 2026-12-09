@@ -54,6 +54,8 @@ The tests do not require a running MySQL server. To build a runnable jar, use `m
 
 ## API
 
+The web dashboard is served at `/` when the backend is running. It supports account creation, wallet lookup and status, deposits, withdrawals, transfers, and filtered transaction history. The dashboard calls this application's API directly; no separate frontend server is required.
+
 Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)  
 OpenAPI document: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
 

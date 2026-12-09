@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -70,6 +71,21 @@ class TransactionIntegrationTest {
         idempotencyRepository.deleteAll();
         walletRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    @Test
+    void listWalletsReturnsNamesAndAccountDetails() throws Exception {
+        AccountResponse account = createAccount("listed-wallet");
+
+        MvcResult result = mockMvc.perform(get("/api/v1/wallets"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode wallets = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertEquals(1, wallets.size());
+        assertEquals(account.wallet().id(), wallets.get(0).get("id").asLong());
+        assertEquals(account.fullName(), wallets.get(0).get("fullName").asText());
+        assertEquals(account.wallet().accountNumber(), wallets.get(0).get("accountNumber").asText());
     }
 
     @Test
